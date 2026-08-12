@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login / Register - Jynexa AI</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #08090d; color: #e1e1e6; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+        .login-card { background: #0f111a; width: 100%; max-width: 400px; padding: 32px; border-radius: 16px; border: 1px solid #1f2335; box-shadow: 0 8px 32px rgba(0,0,0,0.7); text-align: center; }
+        .brand { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 22px; font-weight: bold; margin-bottom: 24px; }
+        .brand-icon { background: linear-gradient(135deg, #00f2fe, #4facfe); width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #08090d; font-size: 20px; }
+        .form-group { margin-bottom: 20px; text-align: left; }
+        .form-group label { display: block; font-size: 13px; color: #9299b8; margin-bottom: 8px; }
+        .input-field { width: 100%; background: #171a29; border: 1px solid #282d45; border-radius: 8px; padding: 12px 16px; color: #fff; font-size: 14px; outline: none; transition: 0.3s; }
+        .input-field:focus { border-color: #00f2fe; }
+        .btn-login { width: 100%; background: linear-gradient(135deg, #00f2fe, #4facfe); color: #08090d; font-weight: bold; padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-size: 15px; margin-top: 10px; }
+        .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: #5c6280; font-size: 12px; }
+        .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid #282d45; }
+        .divider::before { margin-right: .5em; }
+        .divider::after { margin-left: .5em; }
+        .google-btn-wrap { display: flex; justify-content: center; margin-bottom: 10px; }
+        .toggle-text { font-size: 13px; color: #9299b8; margin-top: 16px; }
+        .toggle-btn { color: #00f2fe; cursor: pointer; font-weight: bold; text-decoration: underline; }
+        .status-msg { font-size: 13px; margin-top: 12px; display: none; word-break: break-word; }
+        .status-msg.error { color: #ff4757; }
+        .status-msg.success { color: #2ed573; }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <div class="brand">
+        <div class="brand-icon"><i class="fa-solid fa-robot"></i></div>
+        <span id="cardTitle">Sign In to Jynexa AI</span>
+    </div>
+    
+    <div class="google-btn-wrap">
+        <div id="g_id_onload"
+             data-client_id="{{ google_client_id }}"
+             data-callback="handleGoogleCallback">
+        </div>
+        <div class="g_id_signin" data-type="standard" data-theme="filled_black" data-size="large" data-width="330"></div>
+    </div>
+
+    <div class="divider">OR</div>
+
+    <form id="authForm" onsubmit="handleAuth(event)">
+        <div class="form-group">
+            <label>Username / Email</label>
+            <input type="text" id="username" class="input-field" placeholder="Enter username or email" required>
+        </div>
+        <div class="form-group">
+            <label>Password</label>
+            <input type="password" id="password" class="input-field" placeholder="Enter password" required>
+        </div>
+        <button type="submit" id="submitBtn" class="btn-login">Sign In</button>
+        <div class="status-msg" id="statusMsg"></div>
+    </form>
+
+    <div class="toggle-text">
+        <span id="toggleQuestion">Don't have an account?</span> 
+        <span class="toggle-btn" id="toggleAction" onclick="toggleAuthMode()">Create One</span>
+    </div>
+</div>
+
+<script>
+    let isSignUp = false;
+
+    function toggleAuthMode() {
+        isSignUp = !isSignUp;
+        const cardTitle = document.getElementById('cardTitle');
+        const submitBtn = document.getElementById('submitBtn');
+        const toggleQuestion = document.getElementById('toggleQuestion');
+        const toggleAction = document.getElementById('toggleAction');
+        document.getElementById('statusMsg').style.display = 'none';
+
+        if (isSignUp) {
+            cardTitle.innerText = "Create New Account";
+            submitBtn.innerText = "Register";
+            toggleQuestion.innerText = "Already have an account?";
+            toggleAction.innerText = "Sign In";
+        } else {
+            cardTitle.innerText = "Sign In to Jynexa AI";
+            submitBtn.innerText = "Sign In";
+            toggleQuestion.innerText = "Don't have an account?";
+            toggleAction.innerText = "Create One";
+        }
+    }
+
+    async function handleAuth(e) {
+        e.preventDefault();
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value.trim();
+        const statusMsg = document.getElementById('statusMsg');
+        const endpoint = isSignUp ? '/register' : '/login';
+
+        statusMsg.style.display = 'none';
+
+        try {
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+
+            let data;
+            const contentType = res.headers.get("content-type");
+            
+            // Backend JSON response kudukudha nu verify panrom
+            if (contentType && contentType.includes("application/json")) {
+                data = await res.json();
+            } else {
+                throw new Error(`Server returned non-JSON response (${res.status}). Check app.py routing.`);
+            }
+
+            if (res.ok && data.status === 'success') {
+                if (isSignUp) {
+                    statusMsg.className = "status-msg success";
+                    statusMsg.innerText = data.message || "Account created successfully! Please sign in.";
+                    statusMsg.style.display = 'block';
+                    toggleAuthMode();
+                } else {
+                    window.location.href = data.redirect || data.redirect_url || '/';
+                }
+            } else {
+                statusMsg.className = "status-msg error";
+                statusMsg.innerText = data.message || "Authentication failed";
+                statusMsg.style.display = 'block';
+            }
+        } catch (err) {
+            console.error("Auth Error:", err);
+            statusMsg.className = "status-msg error";
+            statusMsg.innerText = err.message || "Connection Error to Server";
+            statusMsg.style.display = 'block';
+        }
+    }
+
+    async function handleGoogleCallback(response) {
+        try {
+            const res = await fetch('/google-login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: response.credential })
+            });
+            const data = await res.json();
+            if (res.ok && data.status === 'success') {
+                window.location.href = data.redirect || '/';
+            } else {
+                alert("Google Sign In Failed");
+            }
+        } catch(e) {
+            alert("Google Sign In Error");
+        }
+    }
+</script>
+
+</body>
+</html>
